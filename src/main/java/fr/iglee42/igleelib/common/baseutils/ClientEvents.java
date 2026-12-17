@@ -15,6 +15,7 @@ import net.minecraft.client.resources.model.BakedModel;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.inventory.InventoryMenu;
 import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraftforge.api.distmarker.Dist;
 import net.minecraftforge.client.event.EntityRenderersEvent;
@@ -28,10 +29,10 @@ import net.minecraftforge.fml.event.lifecycle.FMLClientSetupEvent;
 import java.util.Map;
 import java.util.function.Function;
 
-@Mod.EventBusSubscriber(modid = IgleeLibrary.MODID,bus = Mod.EventBusSubscriber.Bus.MOD,value = Dist.CLIENT)
+@Mod.EventBusSubscriber(modid = IgleeLibrary.MODID, bus = Mod.EventBusSubscriber.Bus.MOD, value = Dist.CLIENT)
 public class ClientEvents {
 
-   public static final ResourceLocation GHOST_OVERLAY_LOCATION = new ResourceLocation(IgleeLibrary.MODID, "block/ghost_block_overlay");
+    public static final ResourceLocation GHOST_OVERLAY_LOCATION = new ResourceLocation(IgleeLibrary.MODID, "block/ghost_block_overlay");
     public static TextureAtlasSprite ghostOverlaySprite;
 
     @SubscribeEvent
@@ -41,24 +42,32 @@ public class ClientEvents {
 
     @SubscribeEvent
     public static void onTextureStitched(TextureStitchEvent.Post event) {
-        if(InventoryMenu.BLOCK_ATLAS.equals(event.getAtlas().location())) {
+        if (InventoryMenu.BLOCK_ATLAS.equals(event.getAtlas().location())) {
             ghostOverlaySprite = event.getAtlas().getSprite(GHOST_OVERLAY_LOCATION);
         }
     }
+
     @SubscribeEvent
     public static void onBlockColors(RegisterColorHandlersEvent.Block event) {
         BlockColors colors = event.getBlockColors();
-        colors.register((state, world, pos, index) -> colors.getColor(((GhostBlockEntity)world.getBlockEntity(pos)).getStockedBlock(),world,pos,index), ModBlock.GHOST_BLOCK.get());
+        event.register((state, world, pos, index) -> {
+            if (world == null || pos == null) return -1;
+            BlockEntity blockEntity = world.getBlockEntity(pos);
+            if (!(blockEntity instanceof GhostBlockEntity ghostBlockEntity)) return -1;
+
+            return colors.getColor(ghostBlockEntity.getStockedBlock(), world, pos, index);
+        }, ModBlock.GHOST_BLOCK.get());
     }
+
     @SubscribeEvent
     public static void onModelBaked(ModelEvent.ModifyBakingResult event) {
         Map<ResourceLocation, BakedModel> registry = event.getModels();
-        put(registry, GhostBlockModel::new,ModBlock.GHOST_BLOCK.get());
+        put(registry, GhostBlockModel::new, ModBlock.GHOST_BLOCK.get());
     }
+
     @SubscribeEvent
     public static void registerRenderers(final EntityRenderersEvent.RegisterRenderers event) {
-        event.registerBlockEntityRenderer(ModBlockEntities.GHOST_BLOCK.get(),
-                GhostBlockRenderer::new);
+        event.registerBlockEntityRenderer(ModBlockEntities.GHOST_BLOCK.get(), GhostBlockRenderer::new);
     }
 
     private static void put(Map<ResourceLocation, BakedModel> registry, Function<BakedModel, BakedModel> creator, Block block) {
